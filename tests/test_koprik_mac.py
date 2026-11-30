@@ -1623,3 +1623,14 @@ def test_ornatuvchi_natija_bootstrapdan_oldin(tmp_path):
                        capture_output=True, text=True, timeout=180)
     assert r.returncode == 0, r.stdout + r.stderr
     assert nusxa.read_text().startswith("✅ Ko'prik yangilandi")       # yangi xizmat start'da o'qiy oladi
+
+
+@pytest.mark.parametrize("kirdi,kutiladi", [
+    ("901234567", "+998901234567"), ("+998901234567", "+998901234567"), ("998901234567", "+998901234567"),
+    ("+998 90 123-45-67", "+998901234567"), ("(90) 123 45 67", "+998901234567"), ("00998901234567", "+998901234567"),
+    ("+12025550123", "+12025550123"), ("12345", None), ("abc", None), ("", None),
+])
+def test_telefon_norm(kirdi, kutiladi):
+    """Jonli xato (30.11): «+998» siz yozilgan 9 xonali raqam PhoneNumberInvalidError berardi."""
+    from koprik import kirish
+    assert kirish.telefon_norm(kirdi) == kutiladi

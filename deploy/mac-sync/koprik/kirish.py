@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import getpass
 import os
+import re
 import sqlite3
 import subprocess
 import time
@@ -32,8 +33,26 @@ Claude ko'prigi — Telegram'ga bir martalik kirish
 """
 
 
+def telefon_norm(s):
+    """Telegram xalqaro ko'rinishni talab qiladi («+998…»). 9 xonali O'zbekiston raqamiga +998 qo'shiladi,
+    bo'shliq/chiziqcha/qavslar olib tashlanadi. Noto'g'ri bo'lsa — None (qayta so'raladi)."""
+    t = re.sub(r"[\s\-().]", "", str(s or ""))
+    if t.startswith("00"):
+        t = "+" + t[2:]
+    if re.fullmatch(r"\d{9}", t):
+        t = "+998" + t
+    elif re.fullmatch(r"998\d{9}", t):
+        t = "+" + t
+    return t if re.fullmatch(r"\+\d{10,15}", t) else None
+
+
 def _telefon():
-    return input("Telefon raqamingiz (+998…): ").strip()
+    for _ in range(5):
+        t = telefon_norm(input("Telefon raqamingiz (masalan +998901234567 yoki 901234567): "))
+        if t:
+            return t
+        print("  Raqam noto'g'ri: +998 va 9 ta raqam (yoki faqat 9 ta raqam) yozing.")
+    raise ValueError("telefon raqami kiritilmadi")
 
 
 def _kod():
