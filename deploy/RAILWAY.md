@@ -48,6 +48,10 @@ Kutilgan chiqish — aynan **uchta** qator:
 ```
 Agar ro'yxatda `com.abba.sheets-agent` yoki `com.abba.sheets-bot` **paydo bo'lsa**,
 ikki nusxa yana ishlayapti — pastdagi buyruq bilan o'chiring.
+(Keyinchalik qo'shilgan Mac job'lari — `hisobot-nazorat`, `miya`, `ig-olchov`, `target-hisobot`,
+`koprik` va h.k. — ikkinchi poller EMAS. Masalan, `com.abba.koprik` (Claude ko'prigi) bot
+token'ini faqat yuborish uchun ishlatadi, `getUpdates` ni hech qachon chaqirmaydi —
+[README → Claude ko'prigi](../README.md#-claude-koprigi--c-macdagi-toliq-claude).)
 `disable` holatini alohida tekshirish: `launchctl print-disabled gui/$(id -u) | grep abba`
 
 ### O'chirish va rollback

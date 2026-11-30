@@ -167,6 +167,10 @@ HELP = (                                  # «{BOT}» — help_matni() botning T
     "(/miya kecha · /miya 24.11)\n"
     "/yangi — suhbat kontekstini tozalash (yangi mavzu)\n"
     "/claude — Claude faqat obuna limiti orqali ishlayotganini tekshirish\n"
+    "/c <vazifa> — Mac'dagi to'liq Claude (fayllar, buyruqlar, internet; obuna limiti). Javob "
+    "shu chatga keladi; davom ettirish — javobga reply. Terminal buyrug'i kabi amallar uchun "
+    "ruxsat kartasi keladi — unga «ha» yoki «yo'q» deb reply qiling. Mac uxlasa — uyg'onganda "
+    "bajaradi (👀 = Railway ko'rdi)\n"
     "/help — shu yordam\n\n"
     "«/y_» bilan boshlanadigan buyruqlar va 🔖 belgili kartalar — Abba yordamchi (shaxsiy "
     "Telegram agent) niki: /y_yordam"
@@ -230,6 +234,57 @@ def yordamchi_xabari(msg):
         return False
     rep = msg.get("reply_to_message") or {}
     return bool(_YORDAMCHI_BELGI.search(rep.get("text") or rep.get("caption") or ""))
+
+
+# Claude ko'prigi (deploy/mac-sync/koprik): egasi «/c <vazifa>» yozadi — uni Mac'dagi xizmat egasining
+# o'z Telegram sessiyasi orqali ko'radi va to'liq Claude Code'ga (obuna limiti) beradi; javob va ruxsat
+# kartalari («🤖C12», «🔐R7» belgili) SHU botdan keladi. Railway ularga tegmaydi (getUpdates'ni faqat
+# Railway o'qiydi — Mac o'qisa 409). Qoida Mac nusxasi bilan BIR XIL (koprik/qoida.py, parity testi):
+# faqat matn; «/c» aniq so'z («/claude» — Sheets'niki); kartaga «/» siz matnli reply — ko'prikniki.
+# Teg faqat reply qilingan xabar BOSHIDA (ko'prik kartalari teg bilan boshlanadi; PM xabarini uzatgan
+# bot xabari ichidagi begona «🔐R12» ruxsat bo'lib ketmasin). Forward — egasining buyrug'i emas; forward
+# qilingan xabarga (masalan pm_push uzatgan, izohi «🔐R5…» bilan boshlangan rasm) reply ham ko'prikka emas.
+_CLAUDE_BELGI = re.compile(r"(?:🤖C|🔐R)\d+")
+
+
+def claude_xabari(msg):
+    """Egasining Claude ko'prigiga yozgani: «/c …» yoki 🤖C/🔐R kartasiga matnli reply (forward emas)."""
+    matn = (msg.get("text") or "").strip()
+    if not matn or msg.get("forward_origin"):
+        return False
+    if matn.split()[0].lower().split("@")[0] == "/c":
+        return True
+    if matn.startswith("/"):
+        return False
+    rep = msg.get("reply_to_message") or {}
+    if rep.get("forward_origin"):
+        return False
+    return bool(_CLAUDE_BELGI.match((rep.get("text") or rep.get("caption") or "").lstrip()))
+
+
+_TEG_HAR = re.compile("(🤖|🔐|🔖)(?!​)")
+
+
+def teg_sindir(s):
+    """LLM javobidagi «🤖C3», «🔐R7», «🔖Y2» ko'rinishlari ko'prik yoki yordamchi kartasi bo'lib qolmasin:
+    har 🤖/🔐/🔖 dan keyin ko'rinmas U+200B (koprik/qoida.zararsiz bilan bir xil). Aks holda KB'dagi
+    injection javobni teg bilan boshlatib, egasining reply'ini boshqa servisga yo'naltirardi."""
+    return _TEG_HAR.sub(lambda m: m.group(1) + "​", str(s or ""))
+
+
+def _claude_korildi(msg):
+    """«/c» ga 👀: Railway ko'rdi va Mac'ga qoldirdi (best-effort — xato bo'lsa ham jim o'tadi).
+    Mac bu belgini qo'ya olmaydi: shaxsiy chatda xabar ID'lari har akkauntda boshqacha."""
+    mid, chat = msg.get("message_id"), (msg.get("chat") or {}).get("id")
+    if not mid or not chat:
+        return
+    try:
+        r = api("setMessageReaction", {"chat_id": chat, "message_id": mid,
+                                       "reaction": [{"type": "emoji", "emoji": "👀"}]}, timeout=10)
+        if not getattr(r, "ok", False):
+            log(f"claude ko'prik: 👀 qo'yilmadi (HTTP {getattr(r, 'status_code', '?')})")
+    except Exception as e:                  # noqa: BLE001 — reaksiya ixtiyoriy
+        log(f"claude ko'prik: 👀 xato {type(e).__name__}")
 
 
 from maxfiy import redact, safe_exc, xato_xabar  # noqa: E402  (audit P0-1: log'da token/sir yo'q)
@@ -1582,6 +1637,7 @@ def do_question(q):
             send_retry("⚠️ Tahlil ishlamadi, keyinroq urinib ko'ring.")
         remember(q, "(tahlil xatosi — javob berilmadi)", sel)
         return
+    ans = teg_sindir(ans)                   # javob ko'prik/yordamchi kartasi bo'lib qolmasin
     t_claude = time.monotonic()
     # Bilim bazasi manbasini XAVFSIZ blokka ajrat: model «Manba: <yo'l>» qatorini
     # <code> HTML + obsidian:// nusxa qatoriga (Telegram .md ni domen deb avtolink
@@ -2231,6 +2287,18 @@ def handle_update(upd):
     if yordamchi_xabari(msg):
         log("yordamchi xabari — o'tkazildi (javobni yordamchi beradi)")
         return "yordamchi"
+    if claude_xabari(msg):                  # matn log'ga yozilmaydi — u Mac'dagi Claude'niki
+        log("claude ko'prik xabari — o'tkazildi (javobni Mac'dagi Claude beradi)")
+        matn = (msg.get("text") or "").strip()
+        if matn.startswith("/"):            # yangi vazifa: 👀 + «/vazifa» kutishi yopiladi
+            _claude_korildi(msg)
+            try:
+                import vazifa
+
+                vazifa.boshqa_buyruq(matn)
+            except Exception as e:          # noqa: BLE001
+                log(f"XATO vazifa kutishi: {type(e).__name__}: {str(e)[:120]}")
+        return "claude-koprik"
     r = _vazifa_kutish(msg)
     if r:
         log(f"vazifa navbati: {r}")

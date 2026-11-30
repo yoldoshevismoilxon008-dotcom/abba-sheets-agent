@@ -339,6 +339,45 @@ claude.ai login. `/claude` — holat (faqat nomlar; `claude auth status` tasdig'
 log'da `claude auth: …` qatori. Limit tugasa pul yechilmasligi uchun claude.ai → Settings →
 Usage'da «usage credits» o'chiq bo'lishi kerak.
 
+### 🌉 Claude ko'prigi — `/c` (Mac'dagi to'liq Claude)
+
+Botdagi Q&A Claude'ida vositalar ataylab o'chiq (prompt injection). To'liq Claude Code — fayllar,
+buyruqlar, internet — **egasining Mac'ida** ishlaydi va shu bot orqali gaplashadi:
+
+1. Egasi chatga `/c <vazifa>` yozadi. Railway bunga tegmaydi, faqat 👀 qo'yadi
+   (`bot_listener.claude_xabari`). Qoida Mac nusxasi bilan harfma-harf bir xil, buni
+   `tests/test_koprik.py` dagi parity testi tekshiradi.
+2. Mac'dagi `com.abba.koprik` (`deploy/mac-sync/koprik/`) xabarni egasining **alohida** Telethon
+   sessiyasi orqali ko'radi. Bot `getUpdates` ini faqat Railway o'qiydi — ikkinchi o'quvchi 409
+   berardi. Keyin `claude -p` ni **faqat obuna** bilan ishga tushiradi va javobni bot nomidan
+   yuboradi (Bot API, faqat yuborish).
+3. Javob kartasi `🤖C<n>`: unga reply qilinsa suhbat davom etadi (`--resume`), «to'xtat» deb
+   reply qilinsa to'xtaydi. Ruxsat kartasi `🔐R<k>`: unga «ha» yoki «yo'q, sabab» deb reply
+   qilinadi. Shaxsiy chatda xabar ID'lari har akkauntda boshqacha, shuning uchun marshrut matndagi
+   teg bo'yicha boradi.
+4. Ruxsat so'ralmaydi: o'qish (sirlar — `.env`, `*.session`, `~/.ssh` va h.k. — bundan mustasno),
+   `~/Projects`, `~/abba-sheets-agent` va `~/claude-brain` da tahrir, internet. Qolgan hamma amal
+   `--permission-prompt-tool` (`koprik/ruxsat_server.py`) → 🔐 karta orqali o'tadi; 30 daqiqada
+   javob bo'lmasa — rad etiladi.
+   Har chaqiruvda `--permission-mode manual` va `--setting-sources user` beriladi: foydalanuvchi
+   sozlamalaridagi bypass va lokal allow qoidalari ishlamaydi.
+
+O'rnatish (Mac, YANGI kod turgan worktree'dan):
+
+```bash
+bash deploy/mac-sync/koprik_install.sh
+```
+
+Keyin bir marta, egasi o'zi Terminal'da (kodni Telegram ilovasidan kiritadi):
+
+```bash
+cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish
+```
+
+Holat: `python3 -m koprik holat` (yoki `--quruq` — tekshiruv). Log: `~/.abba-koprik/koprik.log`.
+Mac uxlab yotsa, vazifa uyg'ongach bajariladi. 12 soatdan eski xabar bajarilmaydi — egaga
+qayta yuborish kerakligi aytiladi. O'chirish: `koprik_install.sh --ochir`.
+
 ## 🖥 VPS'ga ko'chirish (deploy/)
 
 Tizim server-portable: `deploy/deploy.sh root@IP` — to'liq o'rnatish (paketlar,

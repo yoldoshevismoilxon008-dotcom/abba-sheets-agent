@@ -1,0 +1,142 @@
+"""Bir martalik Telegram kirishi (egasi o'zi, Terminal'da): ~/.abba-koprik/koprik.session (0600).
+
+    cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish            # birinchi kirish
+    cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish --qayta    # eski sessiyani almashtirish
+
+Kod Telegram ilovasidagi rasmiy «Telegram» chatiga keladi (SMS emas). Telefonda «yangi kirish — siz
+misiz?» so'ralsa — «Ha». 2 bosqichli parol yozilganda ko'rinmaydi. Bu sessiya FAQAT o'qiydi; boshqa
+sessiyalar (audit_session, undiruv_user) ishlatilmaydi va tegilmaydi.
+
+Ishlab turgan xizmat sessiya faylini (SQLite) ushlab turadi — kirishdan oldin u to'xtatiladi va
+oxirida qayta ishga tushiriladi.
+"""
+from __future__ import annotations
+
+import getpass
+import os
+import sqlite3
+import subprocess
+import time
+
+from .sozlama import LABEL
+
+YORIQNOMA = """
+Claude ko'prigi — Telegram'ga bir martalik kirish
+==================================================
+• Bu ALOHIDA sessiya: faqat WALL-E chatidagi o'zingiz yozgan xabarlarni o'qiydi, hech narsa yubormaydi.
+• Kod SMS'ga emas, Telegram ilovasidagi rasmiy «Telegram» chatiga keladi.
+• Telefonda «Yangi kirish — siz misiz?» chiqsa, «Ha, bu men» ni bosing («Yo'q» sessiyani o'chiradi).
+• Klaviatura tilini tekshiring (rus tartibida raqam/harf boshqacha chiqishi mumkin), Caps Lock o'chiq bo'lsin.
+• 2 bosqichli parol so'ralsa — bu KOD EMAS, Telegram bulut parolingiz. Yozganda ko'rinmaydi;
+  adashsangiz Ctrl+U bilan tozalang. 3 marta xato — keyinroq qayta urinish kerak bo'ladi.
+"""
+
+
+def _telefon():
+    return input("Telefon raqamingiz (+998…): ").strip()
+
+
+def _kod():
+    return input("Telegram ilovasiga kelgan kod: ").strip().replace(" ", "")
+
+
+def _parol():
+    return getpass.getpass("2 bosqichli parol (kod emas; yozganda ko'rinmaydi): ")
+
+
+def _launchctl(*args):
+    try:
+        return subprocess.run(["launchctl", *args], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def _xizmatni_toxtat():
+    """Toza chiqish (SIGTERM → 0) — KeepAlive qayta ishga tushirmaydi; oxirida kickstart qilinadi."""
+    nishon = f"gui/{os.getuid()}/{LABEL}"
+    r = _launchctl("print", nishon)
+    if r is None or r.returncode != 0 or "pid = " not in (r.stdout or ""):
+        return False
+    _launchctl("kill", "SIGTERM", nishon)
+    for _ in range(80):
+        r = _launchctl("print", nishon)
+        if r is None or r.returncode != 0 or "pid = " not in (r.stdout or ""):
+            return True
+        time.sleep(0.5)
+    print("⚠️ Ko'prik xizmati 40 soniyada to'xtamadi — davom etyapman.")
+    return True
+
+
+def kirish(sz, qayta=False):
+    os.umask(0o077)
+    sz.papkalar()
+    k = sz.kalitlar()
+    xatolar = sz.kalit_xatolari(k)
+    if xatolar:
+        print("❌ Sozlama to'liq emas:\n  - " + "\n  - ".join(xatolar))
+        return 1
+    print(YORIQNOMA)
+    natija, toxtatildi, chiqildi, client = 1, False, False, None
+    try:                                    # to'xtatish ham try ichida: Ctrl+C yoki xato — finally kickstart qiladi
+        toxtatildi = True                   # kill yuborilishi bilan (kutish paytida Ctrl+C ham) — qayta yurgiziladi
+        toxtatildi = _xizmatni_toxtat()
+        if toxtatildi:
+            print("ℹ️ Ko'prik xizmati vaqtincha to'xtatildi (sessiya fayli bo'shatildi).")
+        from telethon.sync import TelegramClient
+
+        client = TelegramClient(str(sz.sessiya), int(k["api_id"]), k["api_hash"],
+                                device_model="abba-koprik (Mac)", system_version="macOS", app_version="koprik 1")
+        if qayta and sz.sessiya_fayl.exists():
+            client.connect()
+            if client.is_user_authorized():
+                client.log_out()            # eski sessiya Telegram'dan ham o'chadi, faylini Telethon o'chiradi
+                print("ℹ️ Eski sessiyadan chiqildi.")
+            else:
+                client.disconnect()
+                for f in (sz.sessiya_fayl, sz.sessiya_fayl.with_name(sz.sessiya_fayl.name + "-journal")):
+                    try:
+                        f.unlink()
+                    except OSError:
+                        pass
+            client = TelegramClient(str(sz.sessiya), int(k["api_id"]), k["api_hash"],
+                                    device_model="abba-koprik (Mac)", system_version="macOS",
+                                    app_version="koprik 1")
+            chiqildi = False
+        client.start(phone=_telefon, code_callback=_kod, password=_parol)
+        men = client.get_me()
+        if int(men.id) != int(k["chat"]):
+            print("❌ Bu akkaunt WALL-E egasining akkaunti emas (TELEGRAM_CHAT_ID boshqa). Sessiya o'chirildi.")
+            client.log_out()
+            chiqildi = True
+        else:
+            natija = 0
+            print(f"✅ Kirildi: {getattr(men, 'first_name', '') or 'akkaunt'}.")
+    except sqlite3.OperationalError:
+        print("❌ Sessiya fayli band (ko'prik xizmati uni ushlab turibdi). Avval to'xtating:\n"
+              f"   launchctl kill SIGTERM gui/{os.getuid()}/{LABEL}\n   so'ng qayta: /usr/bin/python3 -m koprik kirish")
+    except (KeyboardInterrupt, EOFError):
+        print("\nBekor qilindi.")
+    except Exception as e:                  # noqa: BLE001 — tarmoq, noto'g'ri kod/parol, FloodWait
+        print(f"❌ Kirish bo'lmadi: {type(e).__name__}: {e}\n   Keyinroq qayta urinib ko'ring.")
+    finally:
+        if not chiqildi and client is not None:
+            try:
+                client.disconnect()
+            except Exception:               # noqa: BLE001
+                pass
+        if natija == 0:
+            try:
+                os.chmod(sz.sessiya_fayl, 0o600)
+            except OSError:
+                pass
+        # Xizmat har holda qayta ishga tushiriladi: biz to'xtatgan bo'lsak (SIGTERM → 0, KeepAlive
+        # qayta yurgizmaydi), kirish muvaffaqiyatsiz bo'lsa ham eski sessiya bilan ishlayversin
+        if toxtatildi or natija == 0:
+            r = _launchctl("kickstart", "-k", f"gui/{os.getuid()}/{LABEL}")
+            if r is None or r.returncode != 0:
+                print("ℹ️ Xizmat hali o'rnatilmagan bo'lishi mumkin: bash deploy/mac-sync/koprik_install.sh")
+            elif natija == 0:
+                print("Ko'prik qayta ishga tushdi. WALL-E chatiga «/c salom» deb yozib sinab ko'ring.")
+            else:
+                print("ℹ️ Ko'prik oldingi sessiya bilan qayta ishga tushirildi.")
+    return natija
