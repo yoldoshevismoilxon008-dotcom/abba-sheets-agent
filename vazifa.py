@@ -21,9 +21,10 @@ Oqim:
   • Kechki hisobot yuborilgach: «bajarildi» bo'lgani yopiladi, qolgani navbatga qaytadi; hisobot
     tuzatilib qayta yuborilsa yoki kech yuborilsa — qayta solishtiriladi (olingan kuni bo'yicha).
     Kechki hisobot bo'lmagan kun — ertasi navbatga qaytadi.
-  • Kechagi rejadan (03.12): kechki hisobotda ❌ bajarilmadi / ⏳ jarayonda / ➡️ ertaga bo'lgan
-    reja ishlari ham navbatga tushadi (manba «kecha») va ertasi ertalab BIRINCHI bo'lib
-    so'raladi — «🔁 Kechagi rejadan · ❌ kecha bajarilmagan». Navbatda bor ish takror
+  • Kechagi rejadan (03.12): kechki hisobotda ❌ bajarilmadi / ⏳ jarayonda / ➡️ ertaga / ▫️ holati
+    yozilmagan (04.12 dan) reja ishlari ham navbatga tushadi (manba «kecha») va ertasi ertalab
+    BIRINCHI bo'lib so'raladi — «🔁 Kechagi rejadan · ❌ kecha bajarilmagan»; bunday so'rovda
+    «🏁 Bajarib bo'ldim» tugmasi ham bor. Navbatda bor ish takror
     qo'shilmaydi, faqat belgilanadi. Keyingi hisobotda «bajarildi» bo'lsa (✅ Ha bosilmagan
     bo'lsa ham) — yopiladi.
   • «/vazifalar» — ro'yxat (sahifalab): ✅ bajarildi · 🗑 o'chirish · ❓ hozir so'rash.
@@ -64,7 +65,8 @@ UZUN_OVOZ = "har qismini alohida /vazifa bilan yuboring"
 _HOLAT_SOZ = {"dam": "bugun dam kuni", "otkazildi": "ertalabki reja o'tkazib yuborilgan"}
 # kechki hisobotdagi shu holatlar — «ulgurilmagan»: ertasi kuni so'raladi (belgi, so'z)
 KECHA_HOLAT = {"bajarilmadi": ("❌", "bajarilmagan"), "jarayonda": ("⏳", "tugallanmagan"),
-               "ertaga": ("➡️", "ertaga qoldirilgan")}
+               "ertaga": ("➡️", "ertaga qoldirilgan"),
+               "belgisiz": ("▫️", "holati yozilmagan")}     # hisobotda holati bo'sh qator (04.12)
 
 
 def log(msg):
@@ -553,8 +555,11 @@ def _sorov_html(it, i, n, qolgan, now):
     return "\n".join(L)
 
 
-def _sorov_kb(iid):
-    return wk._kb([("✅ Ha", f"vz:ha:{iid}"), ("⏳ Keyinroq", f"vz:keyin:{iid}")])
+def _sorov_kb(iid, kecha=False):
+    """✅ Ha / ⏳ Keyinroq; kechagi rejadan kelgan ishda (masalan, holati yozilmagan) —
+    «🏁 Bajarib bo'ldim» ham: ish allaqachon qilingan bo'lsa, navbatdan bir bosishda chiqadi."""
+    qator = [("✅ Ha", f"vz:ha:{iid}"), ("⏳ Keyinroq", f"vz:keyin:{iid}")]
+    return wk._kb(qator, [("🏁 Bajarib bo'ldim", f"vz:qilingan:{iid}")]) if kecha else wk._kb(qator)
 
 
 def ertalabki_sorov(sana=None, now=None, qolda=False):
@@ -586,7 +591,8 @@ def ertalabki_sorov(sana=None, now=None, qolda=False):
         wk.xabar(_ogoh_bilan(""))
     n = len(royxat)
     for i, it in enumerate(royxat, 1):
-        mid = wk.xabar(_sorov_html(it, i, n, qolgan if i == n else 0, now), _sorov_kb(it["id"]))
+        mid = wk.xabar(_sorov_html(it, i, n, qolgan if i == n else 0, now),
+                       _sorov_kb(it["id"], bool(it.get("kecha"))))
         if not mid:
             continue                            # yetmadi — «so'ralmagan» bo'lib qoladi
         eski = it.get("sorov_mid")
@@ -650,7 +656,7 @@ def kechki_yakun(sana, jadval, now=None, xabar_yubor=True):
                 it.update(holat="navbatda", kechki=None, yopildi=None)   # tuzatilgan hisobot
                 q += 1
                 qaytgan.append(it["id"])
-        y, k, ozgardi = _kechadan(d, sana, jadval, now)
+        y, k, kb, ozgardi = _kechadan(d, sana, jadval, now)
         if b or q or ozgardi:
             _saqla(d)
         # xabar faqat haqiqatan ertalab birinchi so'raladiganlarga va'da bersin
@@ -660,7 +666,8 @@ def kechki_yakun(sana, jadval, now=None, xabar_yubor=True):
     if (b or q or y or k) and xabar_yubor:
         qism = ([f"{b + y} ta bajarildi ✅"] if b + y else []) + \
                ([f"{q} tasi navbatga qaytdi ⏳"] if q else []) + \
-               ([f"rejadan {k} ta ulgurilmagan ish navbatga qo'shildi 🔁"] if k else [])
+               ([f"rejadan {k} ta ulgurilmagan ish navbatga qo'shildi 🔁"
+                 + (f" (shundan {kb} tasining holati yozilmagan)" if kb else "")] if k else [])
         t = f"📌 <b>Vazifa navbati:</b> {', '.join(qism)} · /vazifalar"
         if ustun:
             t += (f"\n🔁 Ulgurilmagan {ustun} ta ishni ertalabki reja so'rovida birinchi bo'lib "
@@ -677,8 +684,9 @@ def kechki_yakun(sana, jadval, now=None, xabar_yubor=True):
 def _hisobot_guruhlari(jadval):
     """Kechki hisobot qatorlari → ish bo'yicha guruhlar (wk.matn_oxshash): [(ish, holat)].
     holat: "bajarildi" | KECHA_HOLAT kaliti | "aralash" — bitta ishning ✅ va ❌/⏳/➡️ qatorlari
-    birga (shubhali: tegilmaydi, har chaqiruvda holat almashib qolmasin). Holatsiz qator hisobga
-    olinmaydi; faqat holatsiz qatorlardan iborat ish tushib qoladi."""
+    birga (shubhali: tegilmaydi, har chaqiruvda holat almashib qolmasin). Holatsiz qator boshqa
+    qator holati bor ishda hisobga olinmaydi; faqat holatsiz qatorlardan iborat ish — «belgisiz»
+    (egasi qarori, 04.12: holati yozilmagan ish ham ertasi so'raladi)."""
     guruh = []
     for r in jadval or []:
         ish = wk._toza(r.get("ish"), 300)
@@ -693,7 +701,9 @@ def _hisobot_guruhlari(jadval):
     out = []
     for ish, hs in guruh:
         hs.discard("")
-        if hs == {"bajarildi"}:
+        if not hs:
+            out.append((ish, "belgisiz"))
+        elif hs == {"bajarildi"}:
             out.append((ish, "bajarildi"))
         elif "bajarildi" in hs:
             out.append((ish, "aralash"))
@@ -707,7 +717,7 @@ def _hisobot_guruhlari(jadval):
 def _kechadan(d, sana, jadval, now):
     """(lock ichida, kechki_yakun'dan keyin) Kechki hisobot → navbat, ish bo'yicha
     (_hisobot_guruhlari):
-      • ❌/⏳/➡️ — navbatda shu ish bo'lsa, belgilanadi (kecha, sabab: ertalab birinchi
+      • ❌/⏳/➡️/▫️ (holatsiz) — navbatda shu ish bo'lsa, belgilanadi (kecha, sabab: ertalab birinchi
         so'raladi); bo'lmasa — yangi ish (manba «kecha»). Shu hisobotdan allaqachon qo'shilgan
         (egasi o'chirgan bo'lsa ham) yoki bugunga olingan — takror qo'shilmaydi;
       • ✅ — oldingi (yoki shu) hisobot belgilagan navbat ishi yopiladi: egasi ✅ Ha bosmay,
@@ -719,14 +729,14 @@ def _kechadan(d, sana, jadval, now):
     Ertasi kunning kechki hisoboti bir marta bo'lsa ham yuborilgan bo'lsa (qayta ochilgan bo'lsa
     ham — `yuborildi` vaqti qoladi) — bu hisobot eskirgan, hech narsa o'zgarmaydi: boot kechagi
     hisobotni bugungisidan keyin takrorlaydi. Takror chaqiruv holatni ikkinchi marta
-    o'zgartirmaydi. Qaytadi: (yopildi, yangi qo'shildi, d o'zgardimi)."""
+    o'zgartirmaydi. Qaytadi: (yopildi, yangi qo'shildi, shundan holatsiz, d o'zgardimi)."""
     try:
         ertasi = (date.fromisoformat(sana) + timedelta(days=1)).isoformat()
     except ValueError:
-        return 0, 0, False
+        return 0, 0, 0, False
     if wk.yukla(ertasi)["kechqurun"].get("yuborildi"):
-        return 0, 0, False
-    y = k = 0
+        return 0, 0, 0, False
+    y = k = kb = 0
     ozgardi = False
     vaqt = now.isoformat(timespec="seconds")
     tegma = set()                       # shu hisobotda o'rni bor ishlar — oxirgi tozalash tegmaydi
@@ -768,6 +778,7 @@ def _kechadan(d, sana, jadval, now):
         d["items"].append(it)
         tegma.add(it["id"])
         k += 1
+        kb += h == "belgisiz"
         ozgardi = True
     for it in list(d["items"]):                         # tuzatilgan hisobotda qatori yo'q
         if it.get("kecha") != sana or it.get("holat") != "navbatda" or it["id"] in tegma \
@@ -778,7 +789,7 @@ def _kechadan(d, sana, jadval, now):
         else:
             it.update(kecha=None, sabab=None)
         ozgardi = True
-    return y, k, ozgardi
+    return y, k, kb, ozgardi
 
 
 def holat_qatori(now=None):
@@ -877,7 +888,7 @@ def callback(cq, now=None):
         _yangila_xabar(mid, html, kb)
         return "vz-sahifa"
     f = {"ha": _ha, "keyin": _keyin, "qayta": _qayta, "qaytar": _qaytar,
-         "bajardi": _yop, "ochir": _yop}.get(amal)
+         "bajardi": _yop, "ochir": _yop, "qilingan": _qilingan}.get(amal)
     if not f or iid <= 0:
         wk.javob_cb(cid, "Eskirgan tugma")
         return "vz-cb-noma'lum"
@@ -985,6 +996,27 @@ def _keyin(cid, mid, iid, now, amal, sahifa=0):
     _yangila_xabar(mid, f"⏳ «{wk.esc(matn)}» — keyinroqqa qoldirildi. Navbatda turadi, keyingi "
                         "kunlarda yana so'rayman.")
     return "vz-keyin"
+
+
+def _qilingan(cid, mid, iid, now, amal, sahifa=0):
+    """«🏁 Bajarib bo'ldim» (ertalabki so'rovda, kechagi rejadan kelgan ish) — ish allaqachon
+    qilingan: navbatdan yopiladi. Faqat navbatdagi ish; qayta bosish — eskirgan tugma."""
+    with wk._LOCK:
+        d = _yukla()
+        it = _top(d, iid)
+        ok = bool(it) and it.get("holat") == "navbatda"
+        if ok:
+            it.update(holat="bajarildi", yopildi=now.isoformat(timespec="seconds"), olingan=None,
+                      sana=None, soraldi=now.date().isoformat())
+            _saqla(d)
+        matn = it["matn"] if it else ""
+    if not ok:
+        return _eskirgan(cid, mid)
+    wk.javob_cb(cid, "Bajarilgan deb belgilandi")
+    _yangila_xabar(mid, f"🏁 «{wk.esc(matn)}» — bajarilgan deb belgilandi, navbatdan chiqdi.")
+    _arxiv(f"Vazifa bajarilgan (kechagi rejadan): {matn}")
+    log(f"qilingan #{iid}")
+    return "vz-qilingan"
 
 
 def _qayta(cid, mid, iid, now, amal, sahifa=0):

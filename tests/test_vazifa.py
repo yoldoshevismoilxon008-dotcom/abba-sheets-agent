@@ -721,13 +721,15 @@ def test_kechagi_ulgurilmagan_ishlar_navbatga_tushadi(s):
         "Alfa: TZ yozish": ("navbatda", "matn", SANA, "bajarilmadi"),   # takror qo'shilmadi
         "Gamma: video": ("navbatda", "kecha", SANA, "ertaga"),
         "Delta: banner": ("navbatda", "kecha", SANA, "jarayonda"),
-    }                                                     # Beta ✅ va holatsiz Eps — qo'shilmaydi
+        "Eps: reels": ("navbatda", "kecha", SANA, "belgisiz"),         # holatsiz — ham so'raladi
+    }                                                     # Beta ✅ — qo'shilmaydi
     t = s.matnlar()[-1]
-    assert "1 tasi navbatga qaytdi" in t and "rejadan 2 ta ulgurilmagan ish" in t
-    assert "birinchi bo'lib so'rayman" in t
+    assert "1 tasi navbatga qaytdi" in t and "rejadan 3 ta ulgurilmagan ish" in t
+    assert "shundan 1 tasining holati yozilmagan" in t
+    assert "Ulgurilmagan 4 ta ishni" in t and "birinchi bo'lib so'rayman" in t
     n = len(s.calls)
     assert vz.kechki_yakun(SANA, wk.yukla(SANA)["kechqurun"]["jadval"]) == (0, 0)  # boot/replay
-    assert len(_items()) == 3 and len(s.calls) == n       # takror xabar yo'q
+    assert len(_items()) == 4 and len(s.calls) == n       # takror xabar yo'q
 
 
 def test_kechagi_ishlar_ertalab_birinchi_soraladi(s):
@@ -737,12 +739,17 @@ def test_kechagi_ishlar_ertalab_birinchi_soraladi(s):
     s.calls.clear()
     wk.sorov("ertalab")
     savollar = [t for t in s.matnlar() if "bugun qilasizmi" in t]
-    assert len(savollar) == 4
-    assert all("Kechagi rejadan" in t for t in savollar[:3]) and "Navbatdan" in savollar[3]
-    assert "Omega" in savollar[3]
+    assert len(savollar) == 5
+    assert all("Kechagi rejadan" in t for t in savollar[:4]) and "Navbatdan" in savollar[4]
+    assert "Omega" in savollar[4]
     gamma = next(t for t in savollar if "Gamma" in t)
     assert "➡️ kecha ertaga qoldirilgan" in gamma and "Buni bugun qilasizmi?" in gamma
     assert "❌ kecha bajarilmagan" in next(t for t in savollar if "Alfa" in t)
+    assert "▫️ kecha holati yozilmagan" in next(t for t in savollar if "Eps" in t)
+    tugmalar = s.tugmalar()                               # 🏁 faqat kechagi rejadan kelganlarda
+    omega = _bir("Omega: eski ish")["id"]
+    assert f"vz:qilingan:{_bir('Eps: reels')['id']}" in tugmalar
+    assert f"vz:keyin:{omega}" in tugmalar and f"vz:qilingan:{omega}" not in tugmalar
     assert _ha(_bir("Gamma: video")["id"]) == "vz-ha-kutilmoqda"   # bugungi rejaga
     assert _bir("Gamma: video")["holat"] == "bugun"
     html, _ = vz.royxat(s.vaqt)
@@ -777,8 +784,8 @@ def test_kechagi_ishlar_oddiy_navbat_takliflarini_siqib_chiqarmaydi(s):
     s.calls.clear()
     wk.sorov("ertalab")
     savollar = [t for t in s.matnlar() if "bugun qilasizmi" in t]
-    assert len(savollar) == 3 + vz.KUNIGA
-    assert sum("Kechagi rejadan" in t for t in savollar) == 3
+    assert len(savollar) == 4 + vz.KUNIGA
+    assert sum("Kechagi rejadan" in t for t in savollar) == 4
     assert "Navbatda yana 1 ta bor" in savollar[-1]
 
 
@@ -799,7 +806,7 @@ def test_deploydan_keyin_boot_bugungi_hisobotni_otkazadi(s, monkeypatch):
     import kalitlar
 
     asl = vz._kechadan
-    monkeypatch.setattr(vz, "_kechadan", lambda *a: (0, 0, False))   # hisobot eski kod bilan ketgan
+    monkeypatch.setattr(vz, "_kechadan", lambda *a: (0, 0, 0, False))   # eski kod bilan ketgan
     _kechagi_kun(s)
     assert {i["matn"] for i in _items()} == {"Alfa: TZ yozish"}
     monkeypatch.setattr(vz, "_kechadan", asl)
@@ -808,11 +815,11 @@ def test_deploydan_keyin_boot_bugungi_hisobotni_otkazadi(s, monkeypatch):
     s.calls.clear()
     wk.boot()
     assert {i["matn"] for i in _items("navbatda")} == {"Alfa: TZ yozish", "Gamma: video",
-                                                       "Delta: banner"}
-    assert sum("rejadan 2 ta ulgurilmagan ish" in t for t in s.matnlar()) == 1
+                                                       "Delta: banner", "Eps: reels"}
+    assert sum("rejadan 3 ta ulgurilmagan ish" in t for t in s.matnlar()) == 1
     s.calls.clear()
     wk.boot()                                             # yana restart — takror yo'q
-    assert len(_items()) == 3 and not s.matnlar()
+    assert len(_items()) == 4 and not s.matnlar()
 
 
 # --- mustaqil ko'rik topilmalari (04.12) ---
@@ -854,8 +861,8 @@ def test_qayta_ochilgan_ertasi_hisobot_va_restart_yangi_ishni_yopmaydi(s):
 
 def test_xabar_faqat_birinchi_soraladiganlarga_vada_beradi(s):
     _kunni_boshla(s, "Alfa: TZ yozish")
-    _rejani_yoz(s, [{"ish": "Beta: post", "holat": "bajarildi"},
-                    {"ish": "Alfa: TZ yozish", "holat": ""}], slot="kechqurun")
+    _rejani_yoz(s, [{"ish": "Beta: post", "holat": "bajarildi"}],
+                slot="kechqurun")                         # Alfa qatori hisobotdan tushib qolgan
     assert wk.yubor(SANA, "kechqurun") == "yuborildi"
     t = s.matnlar()[-1]
     assert "1 tasi navbatga qaytdi" in t and "keyingi kunlarda yana so'rayman" in t
@@ -863,15 +870,28 @@ def test_xabar_faqat_birinchi_soraladiganlarga_vada_beradi(s):
 
 
 def test_tuzatilgan_hisobot_olib_tashlangan_qatorni_qaytarib_oladi(s):
-    _kechagi_kun(s)                                       # Gamma, Delta yaratildi; Alfa belgilandi
+    _kechagi_kun(s)                                # Gamma, Delta, Eps yaratildi; Alfa belgilandi
     assert wk.buyruq("/kechqurun qayta") == "wow-kechqurun-qayta"
     _rejani_yoz(s, [{"ish": "Beta: post", "holat": "bajarildi"},
-                    {"ish": "Alfa: TZ yozish", "holat": ""},
-                    {"ish": "Gamma: video", "holat": ""}], slot="kechqurun")   # Delta o'chirildi
+                    {"ish": "Gamma: video", "holat": ""}], slot="kechqurun")  # Alfa, Delta, Eps yo'q
     assert wk.yubor(SANA, "kechqurun") == "yuborildi"
-    assert {i["matn"] for i in _items()} == {"Alfa: TZ yozish"}
+    assert {i["matn"] for i in _items()} == {"Alfa: TZ yozish", "Gamma: video"}
     a = _bir("Alfa: TZ yozish")
-    assert a["holat"] == "navbatda" and not a.get("kecha")
+    assert a["holat"] == "navbatda" and not a.get("kecha")   # belgi qaytarildi, navbatda qoldi
+    assert _bir("Gamma: video")["sabab"] == "belgisiz"         # holati bo'shatildi — so'raladi
+
+
+def test_bajarib_boldim_tugmasi_ishni_yopadi(s):
+    _kechagi_kun(s)
+    s.vaqt = datetime(2026, 12, 1, 9, 0, tzinfo=TZ)
+    wk.sorov("ertalab")
+    eps = _bir("Eps: reels")["id"]
+    assert vz.callback(_cq(f"vz:qilingan:{eps}", mid=801)) == "vz-qilingan"
+    e = _bir("Eps: reels")
+    assert e["holat"] == "bajarildi" and e["soraldi"] == "2026-12-01"
+    t = s.tahrirlar()[-1]
+    assert t["message_id"] == 801 and "bajarilgan deb belgilandi" in t["text"]
+    assert vz.callback(_cq(f"vz:qilingan:{eps}", mid=801)) == "vz-eskirgan"   # qayta bosish
 
 
 def test_bir_ishning_qarama_qarshi_qatorlari_takrorda_almashmaydi(s):
