@@ -293,7 +293,8 @@ so'rovi bilan har biri so'raladi.
    qatorlar bo'yicha oddiy bo'lish, ⚠️ bilan. Har qo'shishda «↩️ Bekor qilish» tugmasi.
    Restart'da xabar qayta ishlansa — ikki marta qo'shilmaydi va boshqa oqimga sirpanmaydi.
 2. **So'rash:** ertalabki reja so'rovi yuborilgach (09:00 yoki birinchi muvaffaqiyatli so'rov,
-   `/ertalab`, boot catch-up) — kuniga bir marta, ko'pi bilan 5 ta ish. Har biri alohida xabar:
+   `/ertalab`, boot catch-up) — kuniga bir marta, ko'pi bilan 5 ta ish (kechagi rejadan
+   ulgurilmaganlar bu 5 taga kirmaydi — ular birinchi, 10 tagacha). Har biri alohida xabar:
    «Buni ham bugun qilasizmi?» **✅ Ha / ⏳ Keyinroq**. Eng uzoq so'ralmaganlar birinchi; ish
    xabari yetib borgandagina «so'raldi» hisoblanadi.
 3. **✅ Ha** — ish bugungi ertalabki rejaga qo'shiladi va reja odatdagidek boshliqqa ketadi:
@@ -310,6 +311,12 @@ so'rovi bilan har biri so'raladi.
    yuborilgach: «bajarildi» bo'lgani yopiladi, qolgani navbatga qaytadi. `/kechqurun qayta` bilan
    tuzatilgan yoki ertasi kuni kech yuborilgan hisobot ham qayta solishtiriladi (olingan kuni
    bo'yicha; boot'da ham — uzilish bo'lsa). Hisobot bo'lmagan kun — ertalab navbatga qaytadi.
+   **Kechagi rejadan (03.12):** hisobotda ❌ bajarilmadi / ⏳ jarayonda / ➡️ ertaga bo'lgan reja
+   ishlari ham navbatga tushadi (manba `kecha`; navbatda bor bo'lsa — takror emas, faqat
+   belgilanadi) va ertasi ertalab **birinchi** bo'lib so'raladi: «🔁 Kechagi rejadan · ➡️ kecha
+   ertaga qoldirilgan — Buni bugun qilasizmi?» ✅ Ha / ⏳ Keyinroq. Holatsiz qator qo'shilmaydi.
+   Keyingi hisobotda o'sha ish ✅ bo'lsa (Ha bosilmagan bo'lsa ham) — yopiladi; tuzatilgan
+   hisobot qayta solishtiriladi; egasi 🗑 bilan o'chirgani qayta qo'shilmaydi.
 6. **Moslash qat'iy** (`wow_kunlik.matn_oxshash`): faqat normallashganda teng yoki aynan bir xil
    so'zlar (tartibi boshqa bo'lishi mumkin). Taxminiy o'xshashlik yo'q: bitta so'zi farq qiladigan
    ish («…pmlarga joriy qilish» / «…managerlarga joriy qilish», «1-post» / «2-post») — boshqa ish.
