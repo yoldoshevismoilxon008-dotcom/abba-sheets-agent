@@ -316,7 +316,12 @@ so'rovi bilan har biri so'raladi.
    belgilanadi) va ertasi ertalab **birinchi** bo'lib so'raladi: «🔁 Kechagi rejadan · ➡️ kecha
    ertaga qoldirilgan — Buni bugun qilasizmi?» ✅ Ha / ⏳ Keyinroq. Holatsiz qator qo'shilmaydi.
    Keyingi hisobotda o'sha ish ✅ bo'lsa (Ha bosilmagan bo'lsa ham) — yopiladi; tuzatilgan
-   hisobot qayta solishtiriladi; egasi 🗑 bilan o'chirgani qayta qo'shilmaydi.
+   hisobot qayta solishtiriladi; egasi 🗑 bilan o'chirgani qayta qo'shilmaydi. Bitta ishning ✅
+   va ❌ qatorlari birga bo'lsa — shubhali, tegilmaydi. Tuzatilgan hisobotda qatori olib
+   tashlangan (yoki holati bo'shatilgan) ishning shu hisobot bergan, hali so'ralmagan belgisi
+   qaytariladi. Ertasi kunning hisoboti bir marta bo'lsa ham yuborilgan bo'lsa, eski hisobotning
+   boot takrori hech narsani o'zgartirmaydi; yangiroq belgiga eski hisobot tegmaydi. Kechki
+   xabar «birinchi so'rayman» deb faqat haqiqatan belgilangan ishlarga va'da beradi.
 6. **Moslash qat'iy** (`wow_kunlik.matn_oxshash`): faqat normallashganda teng yoki aynan bir xil
    so'zlar (tartibi boshqa bo'lishi mumkin). Taxminiy o'xshashlik yo'q: bitta so'zi farq qiladigan
    ish («…pmlarga joriy qilish» / «…managerlarga joriy qilish», «1-post» / «2-post») — boshqa ish.

@@ -815,6 +815,76 @@ def test_deploydan_keyin_boot_bugungi_hisobotni_otkazadi(s, monkeypatch):
     assert len(_items()) == 3 and not s.matnlar()
 
 
+# --- mustaqil ko'rik topilmalari (04.12) ---
+
+def test_belgilangan_navbat_ishi_ertasi_ha_bosilmasa_ham_yopiladi(s):
+    _kechagi_kun(s)                                       # Alfa (manba matn) ❌ → belgilangan
+    assert _bir("Alfa: TZ yozish")["manba"] == "matn"
+    vz.kechki_yakun("2026-12-01", [{"ish": "Alfa: TZ yozish", "holat": "bajarildi"}],
+                    xabar_yubor=False)                    # egasi rejasiga o'zi yozib bajardi
+    assert _bir("Alfa: TZ yozish")["holat"] == "bajarildi"
+
+
+def test_belgilangan_oddiy_ish_tuzatilgan_hisobotda_yopiladi(s):
+    _kechagi_kun(s)
+    _qosh(s, "Omega: eski ish", mid=153)                  # Ha bosilmagan oddiy navbat ishi
+    vz.kechki_yakun(SANA, wk.yukla(SANA)["kechqurun"]["jadval"]
+                    + [{"ish": "Omega: eski ish", "holat": "jarayonda"}], xabar_yubor=False)
+    assert _bir("Omega: eski ish")["kecha"] == SANA
+    vz.kechki_yakun(SANA, wk.yukla(SANA)["kechqurun"]["jadval"]
+                    + [{"ish": "Omega: eski ish", "holat": "bajarildi"}], xabar_yubor=False)
+    assert _bir("Omega: eski ish")["holat"] == "bajarildi"
+
+
+def test_qayta_ochilgan_ertasi_hisobot_va_restart_yangi_ishni_yopmaydi(s):
+    _kechagi_kun(s)                                       # 30.11: Beta ✅
+    d1 = "2026-12-01"
+    vz.kechki_yakun(d1, [{"ish": "Beta: post", "holat": "jarayonda"}], xabar_yubor=False)
+    assert _bir("Beta: post")["kecha"] == d1
+    st = wk.yukla(d1)                                     # 01.12 yuborilgan, keyin qayta ochilgan
+    st["kechqurun"].update(holat="qoralama", yuborildi="2026-12-01T20:00:00+05:00")
+    wk.saqla(st)
+    vz.kechki_yakun(SANA, wk.yukla(SANA)["kechqurun"]["jadval"])     # restart: boot takrori
+    assert _bir("Beta: post")["holat"] == "navbatda"
+    st["kechqurun"].update(yuborildi=None)                # eskirmagan bo'lsa ham — eski ✅
+    wk.saqla(st)                                          # yangiroq belgili ishni yopmaydi
+    vz.kechki_yakun(SANA, wk.yukla(SANA)["kechqurun"]["jadval"])
+    assert _bir("Beta: post")["holat"] == "navbatda"
+
+
+def test_xabar_faqat_birinchi_soraladiganlarga_vada_beradi(s):
+    _kunni_boshla(s, "Alfa: TZ yozish")
+    _rejani_yoz(s, [{"ish": "Beta: post", "holat": "bajarildi"},
+                    {"ish": "Alfa: TZ yozish", "holat": ""}], slot="kechqurun")
+    assert wk.yubor(SANA, "kechqurun") == "yuborildi"
+    t = s.matnlar()[-1]
+    assert "1 tasi navbatga qaytdi" in t and "keyingi kunlarda yana so'rayman" in t
+    assert "birinchi" not in t and not _bir("Alfa: TZ yozish").get("kecha")
+
+
+def test_tuzatilgan_hisobot_olib_tashlangan_qatorni_qaytarib_oladi(s):
+    _kechagi_kun(s)                                       # Gamma, Delta yaratildi; Alfa belgilandi
+    assert wk.buyruq("/kechqurun qayta") == "wow-kechqurun-qayta"
+    _rejani_yoz(s, [{"ish": "Beta: post", "holat": "bajarildi"},
+                    {"ish": "Alfa: TZ yozish", "holat": ""},
+                    {"ish": "Gamma: video", "holat": ""}], slot="kechqurun")   # Delta o'chirildi
+    assert wk.yubor(SANA, "kechqurun") == "yuborildi"
+    assert {i["matn"] for i in _items()} == {"Alfa: TZ yozish"}
+    a = _bir("Alfa: TZ yozish")
+    assert a["holat"] == "navbatda" and not a.get("kecha")
+
+
+def test_bir_ishning_qarama_qarshi_qatorlari_takrorda_almashmaydi(s):
+    _kechagi_kun(s)
+    jadval = wk.yukla(SANA)["kechqurun"]["jadval"] + [{"ish": "Gamma: video", "holat": "bajarildi"}]
+    n = len(s.calls)
+    for _ in range(2):
+        assert vz.kechki_yakun(SANA, jadval) == (0, 0)
+        g = _bir("Gamma: video")
+        assert (g["holat"], g["kecha"]) == ("navbatda", SANA)
+    assert len(s.calls) == n                              # «bajarildi» xabari takrorlanmaydi
+
+
 # ---------------- /vazifalar va boshqa tugmalar ----------------
 
 def test_royxat_bajarildi_ochirish_va_hozir_sorash(s):
