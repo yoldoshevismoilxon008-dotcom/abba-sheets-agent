@@ -12,8 +12,9 @@
 # Kod ~/.abba-koprik/koprik/ ga NUSXA qilinadi (worktree o'chsa ham ishlayveradi); qaysi commit —
 # ~/.abba-koprik/MANBA, oldingi nusxa — ~/.abba-koprik/koprik.eski (yangi nusxa ishga tushmasa
 # avtomatik qaytariladi). launchd com.abba.koprik doim ishlaydi (KeepAlive: faqat xato bilan chiqsa
-# qayta ishga tushadi). Birinchi marta, o'rnatgach (egasi o'zi, Terminal'da):
-#   cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish
+# qayta ishga tushadi). Birinchi marta, o'rnatgach (egasi o'zi):
+#   open ~/.abba-koprik/kirish.command   # shu skript yaratadi; Mac'ning Terminal ilovasida ochiladi
+# (Claude ilovasining terminal paneli yashirin parol so'rovini qabul qilmaydi — 30.11.)
 # Log: ~/.abba-koprik/koprik.log · launchd.log · ornatish.log (ko'prik ichidan yangilanganda)
 set -euo pipefail
 umask 077
@@ -151,6 +152,28 @@ mv "$DEST/koprik.yangi" "$DEST/koprik"
   echo "o'rnatildi: $(date '+%F %T')"
 } > "$DEST/MANBA"
 
+# Kirish oynasi: egasi Telegram'ga shu orqali kiradi (open ~/.abba-koprik/kirish.command → Terminal ilovasi).
+# Har o'rnatishda qayta yoziladi (qo'lda o'zgartirish saqlanmaydi).
+cat > "$DEST/kirish.command.yangi" <<'KIRISH'
+#!/bin/zsh
+# Claude ko'prigi — Telegram'ga kirish. Ochish: open ~/.abba-koprik/kirish.command (Terminal ilovasida).
+# Bu faylni deploy/mac-sync/koprik_install.sh yaratadi — qo'lda o'zgartirish keyingi o'rnatishda yo'qoladi.
+cd "$HOME/.abba-koprik" || exit 1
+echo "ESLATMA: 2 bosqichli parolni yozganda ekranda HECH NARSA ko'rinmaydi — bu normal."
+echo "         Klaviatura inglizcha (ABC) bo'lsin, parolni yozing va Enter bosing."
+# Dastur xabarlari (natija/xato) faylga ham yoziladi. Terilgan raqam va kod (terminal aks-sadosi) hamda
+# yashirin parol (getpass to'g'ridan /dev/tty bilan ishlaydi) bu faylga TUSHMAYDI.
+# Oyna kirish o'rtasida yopilsa (SIGHUP) jarayon o'lmasin: so'rov EOF oladi → «Bekor qilindi» → kirish
+# to'xtatgan xizmatni qayta yurgizadi (aks holda ko'prik qayta yoqilguncha jim o'chiq qolardi).
+trap '' HUP
+PYTHONUNBUFFERED=1 /usr/bin/python3 -m koprik kirish "$@" 2>&1 | tee -i "$HOME/.abba-koprik/state/kirish_oxirgi.log"
+echo
+read -k 1 "?Oynani yopish uchun istalgan tugmani bosing… "
+echo
+KIRISH
+chmod 700 "$DEST/kirish.command.yangi"
+mv -f "$DEST/kirish.command.yangi" "$DEST/kirish.command"
+
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -227,6 +250,6 @@ elif [ -n "$kod" ] && [ "$kod" != 0 ] && [ "$kod" != 75 ]; then
 fi
 echo "OK: $LABEL o'rnatildi ($(head -1 "$DEST/MANBA"))."
 if [ ! -f "$DEST/koprik.session" ]; then
-  echo "Keyingi qadam (bir marta, Terminal'da o'zingiz): cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish"
+  echo "Keyingi qadam (bir marta, o'zingiz): open ~/.abba-koprik/kirish.command — Terminal oynasida Telegram'ga kirish"
 fi
 echo "Log: $DEST/koprik.log · holat: cd ~/.abba-koprik && /usr/bin/python3 -m koprik holat"

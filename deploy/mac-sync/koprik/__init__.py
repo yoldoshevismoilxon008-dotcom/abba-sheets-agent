@@ -10,7 +10,7 @@ Kartalar teglari (Railway bilan bir xil qoida — tests/test_koprik.py parity te
     🔐R7  — ruxsat kartasi: unga «ha» / «yo'q» reply → ruxsat_server.py orqali Claude'ga qaytadi
 
 Fayllar: ~/.abba-koprik/ (o'rnatilgan nusxa, MANBA, state/, javoblar/, koprik.log, koprik.session).
-O'rnatish: bash deploy/mac-sync/koprik_install.sh · kirish: /usr/bin/python3 -m koprik kirish
+O'rnatish: bash deploy/mac-sync/koprik_install.sh · kirish: open ~/.abba-koprik/kirish.command
 """
 
 __all__ = ["qoida", "sozlama", "holat", "botapi", "claude_run", "ishchi"]

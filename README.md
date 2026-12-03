@@ -384,11 +384,15 @@ O'rnatish (Mac, YANGI kod turgan worktree'dan):
 bash deploy/mac-sync/koprik_install.sh
 ```
 
-Keyin bir marta, egasi o'zi Terminal'da (kodni Telegram ilovasidan kiritadi):
+Keyin bir marta, egasi o'zi (kodni Telegram ilovasidan kiritadi):
 
 ```bash
-cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish
+open ~/.abba-koprik/kirish.command
 ```
+
+Bu faylni o'rnatuvchi yaratadi. U Mac'ning Terminal ilovasida ochiladi, chunki Claude ilovasining
+terminal panelida yashirin parol so'rovi ishlamaydi (30.11). Qo'lda faqat Terminal ilovasida yurgiziladi:
+`cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish`. Eski sessiyani almashtirish uchun `--qayta`.
 
 Holat: `python3 -m koprik holat` (yoki `--quruq` — tekshiruv). Log: `~/.abba-koprik/koprik.log`.
 Mac uxlab yotsa, vazifa uyg'ongach bajariladi. 12 soatdan eski xabar bajarilmaydi — egaga

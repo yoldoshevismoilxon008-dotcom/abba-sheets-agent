@@ -15,6 +15,9 @@ import time
 from pathlib import Path
 
 LABEL = "com.abba.koprik"
+# Telegram'ga kirish yo'li (o'rnatuvchi yaratadi). Mac'ning Terminal ilovasida ochiladi: Claude ilovasining
+# terminal paneli yashirin parol so'rovini qabul qilmaydi (30.11)
+KIRISH = "open ~/.abba-koprik/kirish.command"
 
 STANDART = {
     "claude": "/opt/homebrew/bin/claude",

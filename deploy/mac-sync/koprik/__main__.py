@@ -64,7 +64,7 @@ def quruq(sz):
     except Exception as e:                  # noqa: BLE001
         xato.append(f"ruxsat_server.py sinovi o'tmadi: {type(e).__name__}: {e}")
     if not sz.sessiya_fayl.exists():
-        ogoh.append("Telegram sessiyasi hali yo'q — kirish: /usr/bin/python3 -m koprik kirish")
+        ogoh.append(f"Telegram sessiyasi hali yo'q — kirish: {sozlama.KIRISH}")
     print(f"koprik --quruq: python {sys.version.split()[0]}, telethon {tv}, papka {sz.dir}")
     for x in ogoh:
         print(f"  ⚠️ {x}")

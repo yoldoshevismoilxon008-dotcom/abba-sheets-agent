@@ -1,9 +1,11 @@
-"""Bir martalik Telegram kirishi (egasi o'zi, Terminal'da): ~/.abba-koprik/koprik.session (0600).
+"""Bir martalik Telegram kirishi (egasi o'zi, Mac'ning Terminal ilovasida): ~/.abba-koprik/koprik.session (0600).
 
-    cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish            # birinchi kirish
+    open ~/.abba-koprik/kirish.command                                # odatiy yo'l (o'rnatuvchi yaratadi)
+    cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish            # o'sha kirish, qo'lda
     cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish --qayta    # eski sessiyani almashtirish
 
-Kod Telegram ilovasidagi rasmiy «Telegram» chatiga keladi (SMS emas). Telefonda «yangi kirish — siz
+Claude ilovasining terminal paneli yashirin parol so'rovini qabul qilmaydi (30.11), shuning uchun
+kirish.command Terminal ilovasida ochiladi. Kod Telegram ilovasidagi rasmiy «Telegram» chatiga keladi (SMS emas). Telefonda «yangi kirish — siz
 misiz?» so'ralsa — «Ha». 2 bosqichli parol yozilganda ko'rinmaydi. Bu sessiya FAQAT o'qiydi; boshqa
 sessiyalar (audit_session, undiruv_user) ishlatilmaydi va tegilmaydi.
 
@@ -18,8 +20,9 @@ import re
 import sqlite3
 import subprocess
 import time
+import unicodedata
 
-from .sozlama import LABEL
+from .sozlama import KIRISH, LABEL
 
 YORIQNOMA = """
 Claude ko'prigi — Telegram'ga bir martalik kirish
@@ -34,24 +37,33 @@ Claude ko'prigi — Telegram'ga bir martalik kirish
 
 
 def telefon_norm(s):
-    """Telegram xalqaro ko'rinishni talab qiladi («+998…»). 9 xonali O'zbekiston raqamiga +998 qo'shiladi,
-    bo'shliq/chiziqcha/qavslar olib tashlanadi. Noto'g'ri bo'lsa — None (qayta so'raladi)."""
-    t = re.sub(r"[\s\-().]", "", str(s or ""))
+    """Telegram xalqaro ko'rinishni talab qiladi («+998…»). 9 xonali O'zbekiston raqamiga +998 qo'shiladi.
+
+    Bo'shliq (NBSP ham), chiziqcha, qavs, nuqta va ko'rinmas belgilar (nusxa olinganda qo'shiladigan yo'nalish
+    belgilari) olib tashlanadi; to'liq kenglikdagi raqam va plyus belgisi NFKC bilan oddiyga aylanadi. Faqat
+    0–9 raqamlari qabul qilinadi. «+998» dan keyin aynan 9 ta raqam bo'lishi shart, boshqa davlat kodi esa 0
+    bilan boshlanmaydi: noto'g'ri raqamni Telegram rad etadi, Telethon start() bu xatoni ushlamaydi va kirish
+    yiqilardi. Noto'g'ri bo'lsa — None (qayta so'raladi)."""
+    t = unicodedata.normalize("NFKC", str(s or ""))
+    t = "".join(c for c in t if not (c.isspace() or c in "()." or unicodedata.category(c) in ("Cc", "Cf", "Pd")))
     if t.startswith("00"):
         t = "+" + t[2:]
-    if re.fullmatch(r"\d{9}", t):
+    if re.fullmatch(r"[0-9]{9}", t):
         t = "+998" + t
-    elif re.fullmatch(r"998\d{9}", t):
+    elif re.fullmatch(r"998[0-9]{9}", t):
         t = "+" + t
-    return t if re.fullmatch(r"\+\d{10,15}", t) else None
+    if t.startswith("+998"):
+        return t if re.fullmatch(r"\+998[0-9]{9}", t) else None
+    return t if re.fullmatch(r"\+[1-9][0-9]{9,14}", t) else None
 
 
 def _telefon():
     for _ in range(5):
-        t = telefon_norm(input("Telefon raqamingiz (masalan +998901234567 yoki 901234567): "))
+        t = telefon_norm(input("Telefon raqamingiz (masalan +998 90 000 00 00 yoki 90 000 00 00): "))
         if t:
             return t
-        print("  Raqam noto'g'ri: +998 va 9 ta raqam (yoki faqat 9 ta raqam) yozing.")
+        print("  Raqam noto'g'ri. O'zbekiston raqami: +998 va 9 ta raqam (yoki faqat 9 ta raqam);\n"
+              "  boshqa davlat raqami: «+» va to'liq raqam.")
     raise ValueError("telefon raqami kiritilmadi")
 
 
@@ -124,7 +136,8 @@ def kirish(sz, qayta=False):
         client.start(phone=_telefon, code_callback=_kod, password=_parol)
         men = client.get_me()
         if int(men.id) != int(k["chat"]):
-            print("❌ Bu akkaunt WALL-E egasining akkaunti emas (TELEGRAM_CHAT_ID boshqa). Sessiya o'chirildi.")
+            print("❌ Bu akkaunt WALL-E egasining akkaunti emas (TELEGRAM_CHAT_ID boshqa). Sessiya o'chirildi —\n"
+                  f"   egasining raqami bilan qayta kiring: {KIRISH}")
             client.log_out()
             chiqildi = True
         else:
@@ -132,7 +145,7 @@ def kirish(sz, qayta=False):
             print(f"✅ Kirildi: {getattr(men, 'first_name', '') or 'akkaunt'}.")
     except sqlite3.OperationalError:
         print("❌ Sessiya fayli band (ko'prik xizmati uni ushlab turibdi). Avval to'xtating:\n"
-              f"   launchctl kill SIGTERM gui/{os.getuid()}/{LABEL}\n   so'ng qayta: /usr/bin/python3 -m koprik kirish")
+              f"   launchctl kill SIGTERM gui/{os.getuid()}/{LABEL}\n   so'ng qayta: {KIRISH}")
     except (KeyboardInterrupt, EOFError):
         print("\nBekor qilindi.")
     except Exception as e:                  # noqa: BLE001 — tarmoq, noto'g'ri kod/parol, FloodWait

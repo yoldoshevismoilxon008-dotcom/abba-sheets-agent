@@ -21,6 +21,7 @@ import time
 from . import claude_run, ishchi
 from .botapi import BotApi
 from .holat import Holat
+from .sozlama import KIRISH
 from .sozlama import log as _log
 
 SOROV_S = 30
@@ -118,8 +119,8 @@ async def ishla(sz):
             await asyncio.to_thread(bot.yubor, "⚠️ Claude ko'prigi: " + matn, False)
 
     if not sz.sessiya_fayl.exists():
-        await ogoh("sessiya-yoq", "Telegram sessiyasi yo'q. Mac'da Terminal: cd ~/.abba-koprik && "
-                                  "/usr/bin/python3 -m koprik kirish")
+        await ogoh("sessiya-yoq", f"Telegram sessiyasi yo'q. Mac'da: {KIRISH} (Terminal oynasi ochiladi, "
+                                  "kirish o'sha yerda)")
         return 0
 
     from telethon import TelegramClient, events
@@ -135,13 +136,13 @@ async def ishla(sz):
         return VAQTINCHA
     try:
         if not await client.is_user_authorized():
-            await ogoh("sessiya-yaroqsiz", "Telegram sessiyasi yaroqsiz (chiqib ketilgan). Mac'da Terminal: "
-                                           "cd ~/.abba-koprik && /usr/bin/python3 -m koprik kirish")
+            await ogoh("sessiya-yaroqsiz", "Telegram sessiyasi yaroqsiz (chiqib ketilgan). Mac'da: "
+                                           f"{KIRISH} (Terminal oynasi ochiladi, kirish o'sha yerda)")
             return 0
         men = await client.get_me()
         if int(men.id) != int(k["chat"]):
             await ogoh("boshqa-akkaunt", "sessiya WALL-E egasining akkaunti emas — ko'prik ishlamaydi. "
-                                         "Qayta kirish: /usr/bin/python3 -m koprik kirish")
+                                         f"Qayta kirish: Mac'da {KIRISH}")
             return 0
         for kalit in ("sessiya-yoq", "sessiya-yaroqsiz", "boshqa-akkaunt"):
             holat.ogoh_tozala(kalit)

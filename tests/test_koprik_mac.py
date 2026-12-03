@@ -1239,16 +1239,26 @@ def _ornatish_muhiti(tmp_path, print_kodi=1):
 @pytest.mark.skipif(not Path("/usr/bin/python3").exists() or sys.platform != "darwin", reason="faqat Mac")
 def test_ornatuvchi_hermetik(tmp_path):
     uy, dest, env, jurnal = _ornatish_muhiti(tmp_path)
+    kc = dest / "kirish.command"
+    kc.write_text("eski qo'lda yozilgan\n")                                # 30.11 dagi lokal nusxa o'rnida
     eski = tmp_path / "eski_bot_listener.py"
     eski.write_text("def boshqa():\n    pass\n")
     r0 = subprocess.run(["/bin/bash", str(MAC / "koprik_install.sh")], env={**env, "KOPRIK_RAILWAY_FAYL": str(eski)},
                         capture_output=True, text=True, timeout=120)
     assert r0.returncode == 1 and "Avval main'ga push" in r0.stdout          # Railway hali eski — rad
-    assert not (dest / "koprik").exists()
+    assert not (dest / "koprik").exists() and kc.read_text() == "eski qo'lda yozilgan\n"
     r = subprocess.run(["/bin/bash", str(MAC / "koprik_install.sh")],
                        env={**env, "KOPRIK_RAILWAY_FAYL": str(ROOT / "bot_listener.py")},
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stdout + r.stderr                           # Railway nusxasi bir xil — o'rnatiladi
+    # Kirish oynasi: o'rnatuvchi yaratadi (eskisi almashadi), faqat egasi ochadi va yurgizadi
+    assert stat.S_IMODE(kc.stat().st_mode) == 0o700 and "/usr/bin/python3 -m koprik kirish" in kc.read_text()
+    assert kc.read_text().startswith("#!/bin/zsh\n") and not (dest / "kirish.command.yangi").exists()
+    assert "\ntrap '' HUP\nPYTHONUNBUFFERED=1 " in kc.read_text()          # oyna yopilsa ham xizmat qaytadi
+    assert subprocess.run(["/bin/zsh", "-n", str(kc)], capture_output=True).returncode == 0
+    # Sessiya yo'q — yo'l ikki joyda ko'rsatiladi: --quruq ogohlantirishi va yakuniy maslahat
+    assert "Telegram sessiyasi hali yo'q — kirish: open ~/.abba-koprik/kirish.command" in r.stdout
+    assert "Keyingi qadam (bir marta, o'zingiz): open ~/.abba-koprik/kirish.command" in r.stdout
     plist = uy / "Library" / "LaunchAgents" / "com.abba.koprik.plist"
     p = plistlib.loads(plist.read_bytes())
     assert p["ProgramArguments"] == ["/usr/bin/python3", "-m", "koprik"] and p["KeepAlive"] == {"SuccessfulExit": False}
@@ -1256,9 +1266,11 @@ def test_ornatuvchi_hermetik(tmp_path):
     assert (dest / "koprik" / "xavf.py").exists() and (dest / "MANBA").read_text().startswith("commit:")
     assert stat.S_IMODE(dest.stat().st_mode) == 0o700 and (dest / "ish").is_dir()
     assert "bootstrap" in jurnal.read_text() and "kirish" in r.stdout
+    (dest / "koprik.session").write_text("")                              # sessiya bor — kirish maslahati yo'q
     r2 = subprocess.run(["/bin/bash", str(MAC / "koprik_install.sh"), "--majburiy"], env=env, capture_output=True,
                         text=True, timeout=120)
     assert r2.returncode == 0 and (dest / "koprik.eski").is_dir()           # oldingi nusxa saqlanadi
+    assert "kirish.command" not in r2.stdout and kc.read_text().startswith("#!/bin/zsh\n")
     r3 = subprocess.run(["/bin/bash", str(MAC / "koprik_install.sh"), "--ochir"], env=env, capture_output=True,
                         text=True, timeout=60)
     assert r3.returncode == 0 and not plist.exists() and (dest / "koprik").exists()
@@ -1625,12 +1637,48 @@ def test_ornatuvchi_natija_bootstrapdan_oldin(tmp_path):
     assert nusxa.read_text().startswith("✅ Ko'prik yangilandi")       # yangi xizmat start'da o'qiy oladi
 
 
+# Bu testning ko'rinmas va to'liq kenglikdagi belgilari chr() bilan quriladi (manbaga ko'rinmas belgi qo'shilmasin)
+_NBSP, _UZILMAS_TIRE, _LRE, _PDF, _LRM, _ZWSP = map(chr, (0x00A0, 0x2011, 0x202A, 0x202C, 0x200E, 0x200B))
+_KENG = chr(0xFF0B) + "".join(chr(0xFF10 + int(r)) for r in "998900000000")   # to'liq kenglikdagi «+998…»
+_ARABCHA = "".join(chr(0x0660 + int(r)) for r in "900000000")                 # arabcha-hind raqamlari
+
+
 @pytest.mark.parametrize("kirdi,kutiladi", [
-    ("901234567", "+998901234567"), ("+998901234567", "+998901234567"), ("998901234567", "+998901234567"),
-    ("+998 90 123-45-67", "+998901234567"), ("(90) 123 45 67", "+998901234567"), ("00998901234567", "+998901234567"),
-    ("+12025550123", "+12025550123"), ("12345", None), ("abc", None), ("", None),
+    ("900000000", "+998900000000"), ("+998900000000", "+998900000000"), ("998900000000", "+998900000000"),
+    ("+998 90 000-00-00", "+998900000000"), ("(91) 000 00 00", "+998910000000"), ("00998330000000", "+998330000000"),
+    ("+7 916 000 00 00", "+79160000000"), ("12345", None), ("abc", None), ("", None), (None, None),
+    # 02.12 ko'rik: «+998» dan keyin 9 tadan kam/ko'p raqam — Telegram rad etib, kirish yiqilardi
+    ("+998 90 000 00 0", None), ("+998 90 000 00 000", None), ("00998 90 000 00 000", None),
+    # davlat kodi 0 bilan boshlanmaydi (E.164)
+    ("+0 90 000 00 00", None), ("+00 998 90 000 00 00", None),
+    # nusxa olingan raqam: NBSP, uzilmas tire, yo'nalish belgilari, nol kenglikdagi bo'shliq, to'liq kenglik
+    (f"+998{_NBSP}90{_NBSP}000{_UZILMAS_TIRE}00{_UZILMAS_TIRE}00", "+998900000000"),
+    (f"{_LRE}+998 90 000 00 00{_PDF}", "+998900000000"), (f"{_LRM}90{_ZWSP}000 00 00", "+998900000000"),
+    (_KENG, "+998900000000"),
+    # ASCII bo'lmagan raqamlar (arabcha-hind) Telegram'ga ketmaydi — qayta so'raladi
+    (_ARABCHA, None),
 ])
 def test_telefon_norm(kirdi, kutiladi):
     """Jonli xato (30.11): «+998» siz yozilgan 9 xonali raqam PhoneNumberInvalidError berardi."""
     from koprik import kirish
     assert kirish.telefon_norm(kirdi) == kutiladi
+
+
+def test_readme_kirish_yoli():
+    """02.12 ko'rik: README eski kirish buyrug'ida qolgandi — hujjat va kod bir xil yo'lni ko'rsatsin."""
+    assert sozlama.KIRISH in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_telefon_sorovi_qayta_soraydi(monkeypatch, capsys):
+    """Noto'g'ri raqam (uzunligi xato «+998…» ham) Telegram'ga ketmaydi — qayta so'raladi. 5 urinishdan
+    keyin ValueError: kirish() uni ushlaydi va xizmatni qayta yurgizadi (test_kirish_xatoda_xizmat_qaytadi)."""
+    from koprik import kirish
+    javoblar = iter(["12345", "+998 90 000 00 0", "90 000 00 00"])
+    monkeypatch.setattr("builtins.input", lambda _="": next(javoblar))
+    assert kirish._telefon() == "+998900000000"
+    assert capsys.readouterr().out.count("Raqam noto'g'ri") == 2
+    sorovlar = []
+    monkeypatch.setattr("builtins.input", lambda p="": sorovlar.append(p) or "abc")
+    with pytest.raises(ValueError):
+        kirish._telefon()
+    assert len(sorovlar) == 5 and "90 000 00 00" in sorovlar[0]
