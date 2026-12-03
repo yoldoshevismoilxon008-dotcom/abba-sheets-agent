@@ -315,8 +315,11 @@ so'rovi bilan har biri so'raladi.
    ishlari ham navbatga tushadi (manba `kecha`; navbatda bor bo'lsa — takror emas, faqat
    belgilanadi) va ertasi ertalab **birinchi** bo'lib so'raladi: «🔁 Kechagi rejadan · ➡️ kecha
    ertaga qoldirilgan — Buni bugun qilasizmi?» ✅ Ha / ⏳ Keyinroq / 🏁 Bajarib bo'ldim (ish
-   allaqachon qilingan bo'lsa — navbatdan chiqadi). Holati yozilmagan (▫️) qator ham qo'shiladi
-   (04.12, egasi qarori): «▫️ kecha holati yozilmagan».
+   allaqachon qilingan bo'lsa — navbatdan chiqadi; qayta bosilsa holat o'zgarmaydi). Holati
+   yozilmagan (▫️) qator ham qo'shiladi (04.12, egasi qarori): «▫️ kecha holati yozilmagan» —
+   faqat reja ishi bo'lsa (ertalabki rejada yoki shu kuni navbatdan olingan). Claude ishlamagan
+   kechada zaxira jadval egasi matnining satrlarini ham holatsiz qator qiladi — ular navbatga
+   tushmaydi, rejadagi ishlar esa (holati noma'lum) ertasi so'raladi.
    Keyingi hisobotda o'sha ish ✅ bo'lsa (Ha bosilmagan bo'lsa ham) — yopiladi; tuzatilgan
    hisobot qayta solishtiriladi; egasi 🗑 bilan o'chirgani qayta qo'shilmaydi. Bitta ishning ✅
    va ❌ qatorlari birga bo'lsa — shubhali, tegilmaydi. Tuzatilgan hisobotda qatori olib

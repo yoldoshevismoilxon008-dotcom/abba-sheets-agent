@@ -726,7 +726,8 @@ def test_kechagi_ulgurilmagan_ishlar_navbatga_tushadi(s):
     t = s.matnlar()[-1]
     assert "1 tasi navbatga qaytdi" in t and "rejadan 3 ta ulgurilmagan ish" in t
     assert "shundan 1 tasining holati yozilmagan" in t
-    assert "Ulgurilmagan 4 ta ishni" in t and "birinchi bo'lib so'rayman" in t
+    assert "Rejadan qolgan 4 ta ishni" in t and "birinchi bo'lib so'rayman" in t
+    assert "🏁 Bajarib bo'ldim" in t
     n = len(s.calls)
     assert vz.kechki_yakun(SANA, wk.yukla(SANA)["kechqurun"]["jadval"]) == (0, 0)  # boot/replay
     assert len(_items()) == 4 and len(s.calls) == n       # takror xabar yo'q
@@ -891,7 +892,44 @@ def test_bajarib_boldim_tugmasi_ishni_yopadi(s):
     assert e["holat"] == "bajarildi" and e["soraldi"] == "2026-12-01"
     t = s.tahrirlar()[-1]
     assert t["message_id"] == 801 and "bajarilgan deb belgilandi" in t["text"]
-    assert vz.callback(_cq(f"vz:qilingan:{eps}", mid=801)) == "vz-eskirgan"   # qayta bosish
+    arxiv = len(s.arxiv)
+    # qayta bosish yoki restart'da callback qayta kelishi: holat o'zgarmaydi, xabar o'sha matnda
+    assert vz.callback(_cq(f"vz:qilingan:{eps}", mid=801)) == "vz-qilingan-takror"
+    assert _bir("Eps: reels") == e and len(s.arxiv) == arxiv
+    assert s.tahrirlar()[-1]["message_id"] == 801 and s.tahrirlar()[-1]["text"] == t["text"]
+
+
+def test_zaxira_jadvaldagi_matn_bolagi_navbatga_tushmaydi(s):
+    """Kechqurun Claude ishlamasa (zaxira jadval) hamma qator holatsiz: reja ishlari so'raladi,
+    egasi matnining satrlari esa ish emas — navbatga tushmaydi (ko'rik topilmasi, 04.12)."""
+    _kunni_boshla(s, "Alfa: TZ yozish", reja=("Beta: post", "Gamma: video"))
+    s.wow_claude = RuntimeError("Claude ishlamadi")
+    assert wk.xabarni_ishlash(_msg("Beta qildim\nHammasini qildim, faqat Gamma qoldi"),
+                              "kechqurun")[0] == "ok"
+    jadval = wk.yukla(SANA)["kechqurun"]["jadval"]
+    assert len(jadval) == 5 and {r["holat"] for r in jadval} == {""}   # 3 reja + 2 bo'lak
+    assert wk.yubor(SANA, "kechqurun") == "yuborildi"
+    nav = {i["matn"]: (i["manba"], i.get("sabab")) for i in _items("navbatda")}
+    assert nav == {"Alfa: TZ yozish": ("matn", "belgisiz"), "Beta: post": ("kecha", "belgisiz"),
+                   "Gamma: video": ("kecha", "belgisiz")}
+    assert "rejadan 2 ta ulgurilmagan ish" in s.matnlar()[-1]
+
+
+def test_rejadan_keyin_olingan_ishning_holatsiz_qatori_ham_soraladi(s):
+    s.ajrat = _bandlar("Alfa: TZ yozish")
+    vz.buyruq("/vazifa x", _msg(mid=154))
+    _boshliq()
+    wk.sorov("ertalab")
+    _rejani_yoz(s, ["Beta: post"])
+    wk.yubor(SANA, "ertalab")
+    assert _ha(_items()[0]["id"]) == "vz-ha-yuborildi"         # ertalabki rejada yo'q
+    s.vaqt = s.vaqt.replace(hour=19)
+    wk.sorov("kechqurun")
+    _rejani_yoz(s, [{"ish": "Beta: post", "holat": "bajarildi"},
+                    {"ish": "Alfa: TZ yozish", "holat": ""}], slot="kechqurun")
+    assert wk.yubor(SANA, "kechqurun") == "yuborildi"
+    a = _bir("Alfa: TZ yozish")
+    assert (a["holat"], a.get("kecha"), a.get("sabab")) == ("navbatda", SANA, "belgisiz")
 
 
 def test_bir_ishning_qarama_qarshi_qatorlari_takrorda_almashmaydi(s):
